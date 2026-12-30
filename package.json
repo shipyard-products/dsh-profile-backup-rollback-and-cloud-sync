@@ -1,6 +1,6 @@
 {
   "name": "@ai-workspace-lab/dsh-profile-backup-rollback-and-cloud-sync",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "XWorkmate DSH plugin for profile snapshot backup, plugin list/version import-export, state rollback, and multi-account cloud sync",
   "license": "Apache-2.0 AND LicenseRef-MITNC-1.0",
   "type": "module",
