@@ -1,18 +1,28 @@
-# @ai-workspace-lab/dsh-profile-backup-rollback-and-cloud-sync
+[English](./README.md) | [简体中文](./README.zh.md)
 
-XWorkmate DSH plugin for profile snapshot backup, plugin list/version import-export, state rollback, and multi-account cloud sync.
+# Profile Backup & Rollback
+
+![XWorkmate v1.2.7](https://img.shields.io/badge/XWorkmate-v1.2.7-1455aa) ![DSH 0.4.0-rc.1](https://img.shields.io/badge/DSH-0.4.0--rc.1-1455aa) ![Apache-2.0](https://img.shields.io/badge/License-Apache--2.0-087554) ![MITNC-1.0](https://img.shields.io/badge/Addendum-MITNC--1.0-875312) ![No-Anthropic](https://img.shields.io/badge/No--Anthropic-087554) ![Desktop](https://img.shields.io/badge/Desktop-local-485569)
+
+Preview profile changes before restoring a snapshot.
+
+## Showcase
+
+![Snapshot controls and import preview](./docs/screenshots/overview.png)
 
 ## Features
 
-- **Zero-Secret Gate (`v1`)**: Strictly strips/redacts `apiKey`, `token`, `secret`, `password`, `authorization`, `cookie`, `privateKey`, and high-entropy secret patterns (`sk-`, `AIza`, `ghp_`, `xoxb-`, `Bearer `). Never captures `.credentials.yaml`, `sessions/`, cookies, or `node_modules/`.
-- **Local Snapshots & LKG Retention**: Manages `$DSH_HOME/snapshots/` (`index.json` + per-snapshot `manifest.json` and tracked profile files) with deterministic SHA-256 checksums, Last Known Good (`lkg`) pinning, and rolling auto-snapshot retention (`maxAutoSnapshots`, default `10`).
-- **Offline `.xworkmate-snapshot.zip` Export/Import**: Zero-dependency pure-Node (`node:zlib`) ZIP writer and reader with CRC32 and SHA-256 integrity verification.
-- **5-Category Dry-Run Diff (`merge` & `mirror`)**: Previews `added`, `upgraded`, `downgraded`, `removed`, and `skippedIncompatible` (OS-filtered) plugins before changing the live profile.
-- **Staging Dependency Validation**: Verifies npm registry and GitHub reachability for non-builtin plugins to reject 404 ghost dependencies before modifying the live profile.
-- **Atomic Rollback**: Automatically creates a `pre-import` or `pre-rollback` safety snapshot before applying changes or restoring a prior snapshot.
-- **Global & CN Cloud-Sync Contracts**: Ready for Phase 2–4 providers (`apple`, `google`, `microsoft`, `svcplus`).
+- Create local snapshots and pin a last known good configuration.
+- Compare merge and mirror plans before applying a ZIP import.
+- Credentials and session history are excluded. Cloud provider cards describe planned integrations.
 
-## Configuration (`cordis.patch.yml`)
+## Installation
+
+```sh
+dsh plugin add @ai-workspace-lab/dsh-profile-backup-rollback-and-cloud-sync
+```
+
+Once listed, search DSH Market (`dshmarket`) for `@ai-workspace-lab/dsh-profile-backup-rollback-and-cloud-sync`, install it in the active profile and enable it. For manual setup, apply this `cordis.patch.yml` once.
 
 ```yaml
 - insert:
@@ -23,7 +33,7 @@ XWorkmate DSH plugin for profile snapshot backup, plugin list/version import-exp
         maxAutoSnapshots: 10
 ```
 
-## Host API Routes
+### Host routes
 
 All routes under `/api/profile-backup/v1/` enforce loopback/`verifyDesktop` host verification, request body size caps, and redacted error responses:
 
@@ -36,22 +46,24 @@ All routes under `/api/profile-backup/v1/` enforce loopback/`verifyDesktop` host
 - `POST /api/profile-backup/v1/import/preview`
 - `POST /api/profile-backup/v1/import/apply`
 
-## Development
+## Compatibility
 
-```bash
-pnpm install
-pnpm run typecheck
-pnpm run build
-pnpm test
-```
+| Component | Target |
+| --- | --- |
+| DSH | 0.4.0-rc.1 |
+| XWorkmate | v1.2.7 |
+| Node.js | >=22.0.0 |
+| Desktop | Local host |
+| Cloud-Web | No standalone web support claimed |
 
-## License
+## License & Compliance
 
-MIT
+[Apache-2.0](./LICENSE) + [MITNC-1.0](./LICENSE-MITNC-1.0). The addendum restricts certain parties and applies only to Shipyard original work and modifications. Those terms are source-available. Upstream licenses remain intact.
 
-## License
+**No-Anthropic**. The package has no Anthropic SDK or model dependency and does not require Claude Code.
 
-`MIT AND LicenseRef-MITNC-1.0`
+## About XWorkmate
 
-- Primary license: [MIT](LICENSE)
-- Supplemental addendum: [LICENSE-MITNC-1.0](LICENSE-MITNC-1.0) (NO CLAUDE License / `MITNC-1.0`, referencing <https://github.com/the-shop/mitnc>; applies to Shipyard Products original works and modifications only while preserving upstream/third-party notices).
+[XWorkmate](https://xworktech.com/products/xworkmate/) is a DeepSeek Harness distribution. This plugin targets XWorkmate v1.2.7 and DSH 0.4.0-rc.1.
+
+Desktop · Apache-2.0 + MITNC-1.0 · No-Anthropic
