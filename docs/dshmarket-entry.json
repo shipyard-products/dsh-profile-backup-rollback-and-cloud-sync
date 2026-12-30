@@ -1,0 +1,17 @@
+{
+  "name": "@ai-workspace-lab/dsh-profile-backup-rollback-and-cloud-sync",
+  "repo": "https://github.com/shipyard-products/dsh-profile-backup-rollback-and-cloud-sync",
+  "category": "Sync & Backup",
+  "edition": "Desktop",
+  "dshVersion": "0.4.0-rc.1",
+  "distro": "XWorkmate v1.2.7",
+  "license": "Apache-2.0 AND LicenseRef-MITNC-1.0",
+  "compliance": [
+    "No-Anthropic",
+    "Zero-Plaintext-Secrets"
+  ],
+  "homepage": "https://xworktech.com/products/xworkmate/",
+  "screenshots": [
+    "https://raw.githubusercontent.com/shipyard-products/dsh-profile-backup-rollback-and-cloud-sync/main/docs/screenshots/overview.png"
+  ]
+}
