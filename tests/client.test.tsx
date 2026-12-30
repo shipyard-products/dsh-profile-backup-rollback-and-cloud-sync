@@ -8,6 +8,7 @@ import {
   type ProfileBackupClientTransport,
 } from '../src/client.js'
 import type { ImportDiffReport, SnapshotIndex } from '../src/types.js'
+import { dictionaries, LOCALE_NS, type LocaleKey } from '../src/locales.js'
 
 const noopTransport: ProfileBackupClientTransport = {
   async getStatus() {
@@ -78,7 +79,15 @@ const noopTransport: ProfileBackupClientTransport = {
 describe('ProfileBackupPanel & Settings Connector', () => {
   it('registers settings.connectors.option slot with id profile-backup-sync', () => {
     const registered: { readonly options: Record<string, unknown>; readonly Component: () => React.ReactElement }[] = []
+    const localeRegistrations: { readonly namespace: string; readonly locale: string; readonly dictionary: object }[] = []
     apply({
+      effect: (effect: () => () => void) => effect(),
+      locale: {
+        register: (namespace: string, locale: string, dictionary: object) => {
+          localeRegistrations.push({ namespace, locale, dictionary })
+          return () => undefined
+        },
+      },
       slots: {
         inject: (_name: string, mount: () => () => void) => mount(),
         register: (options: Record<string, unknown>, Component: () => React.ReactElement) => {
@@ -92,12 +101,34 @@ describe('ProfileBackupPanel & Settings Connector', () => {
     expect(registered[0]!.options).toMatchObject({
       name: 'settings.connectors.option',
       id: 'profile-backup-sync',
+      locale: LOCALE_NS,
     })
+    expect(localeRegistrations).toEqual([
+      { namespace: LOCALE_NS, locale: 'en', dictionary: dictionaries.en },
+      { namespace: LOCALE_NS, locale: 'zh', dictionary: dictionaries.zh },
+    ])
 
     const Connector = registered[0]!.Component
     const html = renderToStaticMarkup(<Connector />)
     expect(html).toContain('Profile Backup &amp; Cloud Sync')
     expect(html).toContain('data-xw-profile-backup-connector')
+  })
+
+  it('renders the active host dictionary and labels accessible inputs in both locales', () => {
+    const translate = (locale: 'en' | 'zh') => (key: LocaleKey, params?: Record<string, string | number>) => {
+      const template: string = dictionaries[locale][key]
+      return params ? template.replace(/\{(\w+)\}/g, (match, name: string) => name in params ? String(params[name]) : match) : template
+    }
+    const english = renderToStaticMarkup(
+      <ProfileBackupPanel t={translate('en')} initialStatus={INITIAL_BACKUP_STATUS} initialIndex={INITIAL_SNAPSHOT_INDEX} />,
+    )
+    const chinese = renderToStaticMarkup(
+      <ProfileBackupPanel t={translate('zh')} initialStatus={INITIAL_BACKUP_STATUS} initialIndex={INITIAL_SNAPSHOT_INDEX} />,
+    )
+    expect(english).toContain('Profile Backup, Rollback &amp; Cloud Sync')
+    expect(chinese).toContain('配置备份、回滚与云同步')
+    expect(chinese).toContain('aria-label="快照标签"')
+    expect(chinese).toContain('aria-label="快照 JSON 内容"')
   })
 
   it('renders snapshot timeline, export actions, 5-category diff, and Global/CN cloud providers', () => {
