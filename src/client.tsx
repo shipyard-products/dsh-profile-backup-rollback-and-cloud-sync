@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useState, type ChangeEvent } from 'react'
 import type { Context } from '@deepseek-ai/cordis'
+import type {} from '@deepseek-ai/dsh-client-locale/client'
+import { defaultTranslate, dictionaries, LOCALE_NS, type Translate } from './locales.js'
 import type {
   ApplyImportResult,
   CloudSyncProviderStatus,
@@ -194,10 +196,17 @@ export const INITIAL_SNAPSHOT_INDEX: SnapshotIndex = {
 }
 
 export interface ProfileBackupPanelProps {
+  readonly t?: Translate
   readonly transport?: ProfileBackupClientTransport
   readonly initialStatus?: ProfileBackupStatus
   readonly initialIndex?: SnapshotIndex
   readonly initialDiff?: ImportDiffReport | null
+}
+
+type LocalizedMessage = { readonly key: keyof typeof dictionaries.en; readonly params?: Record<string, string | number> }
+
+function messageError(err: unknown): LocalizedMessage {
+  return { key: 'operationFailed', params: { details: err instanceof Error ? err.message : String(err) } }
 }
 
 function triggerDownload(url: string): void {
@@ -214,10 +223,12 @@ function DiffCategorySection({
   title,
   tone,
   entries,
+  t,
 }: {
   readonly title: string
   readonly tone: string
   readonly entries: ImportDiffReport['added']
+  readonly t: Translate
 }) {
   return (
     <div style={{ padding: 8, borderRadius: 6, border: '1px solid rgba(128,128,128,0.22)' }}>
@@ -225,7 +236,7 @@ function DiffCategorySection({
         {title} ({entries.length})
       </div>
       {entries.length === 0 ? (
-        <div style={{ fontSize: 12, opacity: 0.6 }}>None</div>
+        <div style={{ fontSize: 12, opacity: 0.6 }}>{t('none')}</div>
       ) : (
         <ul style={{ margin: '4px 0 0', paddingLeft: 16, fontSize: 12 }}>
           {entries.map((entry) => (
@@ -250,9 +261,11 @@ function DiffCategorySection({
 function CloudSyncProviderCard({
   provider,
   activeEdition,
+  t,
 }: {
   readonly provider: CloudSyncProviderStatus
   readonly activeEdition: string
+  readonly t: Translate
 }) {
   const badgeColor = provider.connected
     ? '#16a34a'
@@ -260,10 +273,10 @@ function CloudSyncProviderCard({
       ? '#2563eb'
       : '#6b7280'
   const statusText = provider.connected
-    ? 'Connected'
+    ? t('connected')
     : provider.available
-      ? `Ready (${provider.phase})`
-      : `Unavailable (${activeEdition.toUpperCase()})`
+      ? t('ready', { phase: provider.phase })
+      : t('unavailable', { edition: activeEdition.toUpperCase() })
 
   return (
     <div
@@ -282,13 +295,14 @@ function CloudSyncProviderCard({
         <span style={{ fontSize: 11, fontWeight: 600, color: badgeColor }}>{statusText}</span>
       </div>
       <div style={{ fontSize: 11, opacity: 0.75 }}>
-        Edition: {provider.edition.toUpperCase()} · {provider.note}
+        {t('providerEdition', { edition: provider.edition.toUpperCase() })} · {t((`note${provider.id[0]!.toUpperCase()}${provider.id.slice(1)}`) as 'noteApple' | 'noteGoogle' | 'noteMicrosoft' | 'noteSvcplus')}
       </div>
     </div>
   )
 }
 
 export function ProfileBackupPanel(props: ProfileBackupPanelProps) {
+  const t = props.t ?? defaultTranslate
   const [transport] = useState<ProfileBackupClientTransport>(
     () => props.transport ?? createHttpProfileBackupTransport(),
   )
@@ -306,8 +320,8 @@ export function ProfileBackupPanel(props: ProfileBackupPanelProps) {
     () => props.initialDiff ?? null,
   )
   const [busy, setBusy] = useState(false)
-  const [notice, setNotice] = useState<string | null>(null)
-  const [errorMessage, setErrorMessage] = useState<string | null>(null)
+  const [notice, setNotice] = useState<LocalizedMessage | null>(null)
+  const [errorMessage, setErrorMessage] = useState<LocalizedMessage | null>(null)
 
   const refresh = useCallback(async () => {
     const [nextStatus, nextIndex] = await Promise.all([
@@ -324,7 +338,7 @@ export function ProfileBackupPanel(props: ProfileBackupPanelProps) {
     let cancelled = false
     void refresh().catch((err) => {
       if (cancelled) return
-      setErrorMessage(err instanceof Error ? err.message : String(err))
+      setErrorMessage(messageError(err))
     })
     return () => {
       cancelled = true
@@ -343,9 +357,9 @@ export function ProfileBackupPanel(props: ProfileBackupPanelProps) {
       setBackupLabel('')
       setMarkNewLkg(false)
       await refresh()
-      setNotice(`Created snapshot ${created.snapshotId}`)
+      setNotice({ key: 'created', params: { id: created.snapshotId } })
     } catch (err) {
-      setErrorMessage(err instanceof Error ? err.message : String(err))
+      setErrorMessage(messageError(err))
     } finally {
       setBusy(false)
     }
@@ -359,10 +373,10 @@ export function ProfileBackupPanel(props: ProfileBackupPanelProps) {
       const res = await transport.rollback(snapshotId)
       await refresh()
       setNotice(
-        `Rolled back to ${res.rolledBackTo} (pre-rollback backup: ${res.preRollbackSnapshotId})`,
+        { key: 'rolledBack', params: { target: res.rolledBackTo, backup: res.preRollbackSnapshotId } },
       )
     } catch (err) {
-      setErrorMessage(err instanceof Error ? err.message : String(err))
+      setErrorMessage(messageError(err))
     } finally {
       setBusy(false)
     }
@@ -374,9 +388,9 @@ export function ProfileBackupPanel(props: ProfileBackupPanelProps) {
     try {
       await transport.markLkg(snapshotId)
       await refresh()
-      setNotice(`Marked ${snapshotId} as Last Known Good (LKG)`)
+      setNotice({ key: 'markedLkg', params: { id: snapshotId } })
     } catch (err) {
-      setErrorMessage(err instanceof Error ? err.message : String(err))
+      setErrorMessage(messageError(err))
     } finally {
       setBusy(false)
     }
@@ -388,9 +402,9 @@ export function ProfileBackupPanel(props: ProfileBackupPanelProps) {
     try {
       await transport.deleteSnapshot(snapshotId)
       await refresh()
-      setNotice(`Deleted snapshot ${snapshotId}`)
+      setNotice({ key: 'deleted', params: { id: snapshotId } })
     } catch (err) {
-      setErrorMessage(err instanceof Error ? err.message : String(err))
+      setErrorMessage(messageError(err))
     } finally {
       setBusy(false)
     }
@@ -398,7 +412,7 @@ export function ProfileBackupPanel(props: ProfileBackupPanelProps) {
 
   const parseImportSnapshot = (): XWorkmateProfileSnapshotV1 => {
     if (!importJsonText.trim()) {
-      throw new Error('Paste a snapshot JSON payload or upload a .json file first')
+      throw new Error(t('emptyPayload'))
     }
     return JSON.parse(importJsonText) as XWorkmateProfileSnapshotV1
   }
@@ -420,7 +434,7 @@ export function ProfileBackupPanel(props: ProfileBackupPanelProps) {
       const diff = await transport.previewImport({ snapshot, mode: importMode })
       setDiffReport(diff)
     } catch (err) {
-      setErrorMessage(err instanceof Error ? err.message : String(err))
+      setErrorMessage(messageError(err))
     } finally {
       setBusy(false)
     }
@@ -435,11 +449,9 @@ export function ProfileBackupPanel(props: ProfileBackupPanelProps) {
       const result = await transport.applyImport({ snapshot, mode: importMode })
       setDiffReport(result.diff)
       await refresh()
-      setNotice(
-        `Applied ${importMode} import (pre-import backup: ${result.preImportSnapshotId})`,
-      )
+      setNotice({ key: 'applied', params: { mode: importMode, backup: result.preImportSnapshotId } })
     } catch (err) {
-      setErrorMessage(err instanceof Error ? err.message : String(err))
+      setErrorMessage(messageError(err))
     } finally {
       setBusy(false)
     }
@@ -452,10 +464,9 @@ export function ProfileBackupPanel(props: ProfileBackupPanelProps) {
     >
       <header style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12 }}>
         <div>
-          <h2 style={{ margin: 0, fontSize: 16 }}>Profile Backup, Rollback &amp; Cloud Sync</h2>
+          <h2 style={{ margin: 0, fontSize: 16 }}>{t('title')}</h2>
           <div style={{ fontSize: 12, opacity: 0.75 }}>
-            Profile: <code>{status.profileName}</code> · Plugins: {status.currentPluginsCount} ·
-            Snapshots: {index.snapshots.length} · Edition: <strong>{status.edition.toUpperCase()}</strong>
+            {t('summary', { profile: status.profileName, plugins: status.currentPluginsCount, snapshots: index.snapshots.length, edition: status.edition.toUpperCase() })}
           </div>
         </div>
         <div style={{ display: 'flex', gap: 8 }}>
@@ -465,7 +476,7 @@ export function ProfileBackupPanel(props: ProfileBackupPanelProps) {
             onClick={() => triggerDownload(transport.exportJsonUrl())}
             disabled={busy}
           >
-            Export JSON
+            {t('exportJson')}
           </button>
           <button
             type="button"
@@ -473,7 +484,7 @@ export function ProfileBackupPanel(props: ProfileBackupPanelProps) {
             onClick={() => triggerDownload(transport.exportZipUrl())}
             disabled={busy}
           >
-            Export ZIP
+            {t('exportZip')}
           </button>
         </div>
       </header>
@@ -489,7 +500,7 @@ export function ProfileBackupPanel(props: ProfileBackupPanelProps) {
             fontSize: 13,
           }}
         >
-          {errorMessage}
+          {t(errorMessage.key, errorMessage.params)}
         </div>
       ) : null}
 
@@ -504,7 +515,7 @@ export function ProfileBackupPanel(props: ProfileBackupPanelProps) {
             fontSize: 13,
           }}
         >
-          {notice}
+          {t(notice.key, notice.params)}
         </div>
       ) : null}
 
@@ -522,15 +533,17 @@ export function ProfileBackupPanel(props: ProfileBackupPanelProps) {
       >
         <input
           type="text"
+          aria-label={t('snapshotLabel')}
           value={backupLabel}
           onChange={(e) => setBackupLabel(e.target.value)}
-          placeholder="Optional snapshot label (e.g. Before upgrade)"
+          placeholder={t('backupLabel')}
           disabled={busy}
           style={{ flex: '1 1 220px' }}
         />
         <label style={{ display: 'flex', alignItems: 'center', gap: 4, fontSize: 12 }}>
           <input
             type="checkbox"
+            aria-label={t('markLkg')}
             checked={markNewLkg}
             onChange={(e) => setMarkNewLkg(e.target.checked)}
             disabled={busy}
@@ -543,17 +556,17 @@ export function ProfileBackupPanel(props: ProfileBackupPanelProps) {
           onClick={handleCreateBackup}
           disabled={busy}
         >
-          Create Backup
+          {t('createBackup')}
         </button>
       </div>
 
       <div data-testid="snapshot-timeline" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
         <h3 style={{ margin: 0, fontSize: 14 }}>
-          Snapshot Timeline (LKG: {index.lkgSnapshotId ?? 'None'})
+          {t('snapshotTimeline', { snapshot: index.lkgSnapshotId ?? t('none') })}
         </h3>
         {index.snapshots.length === 0 ? (
           <div style={{ fontSize: 13, opacity: 0.7 }}>
-            No snapshots yet. Create a manual backup or import a profile manifest.
+            {t('noSnapshots')}
           </div>
         ) : (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
@@ -578,7 +591,7 @@ export function ProfileBackupPanel(props: ProfileBackupPanelProps) {
                       <span style={{ marginLeft: 8, color: '#16a34a', fontSize: 11 }}>[LKG]</span>
                     ) : null}
                     <span style={{ marginLeft: 8, fontSize: 11, opacity: 0.7 }}>
-                      ({snap.trigger})
+                      ({t(({ manual: 'triggerManual', 'pre-import': 'triggerPreImport', 'pre-rollback': 'triggerPreRollback', auto: 'triggerAuto' } as const)[snap.trigger])})
                     </span>
                   </div>
                   <div style={{ fontSize: 12, opacity: 0.75 }}>
@@ -593,7 +606,7 @@ export function ProfileBackupPanel(props: ProfileBackupPanelProps) {
                     onClick={() => handleRollback(snap.snapshotId)}
                     disabled={busy}
                   >
-                    Rollback
+                    {t('rollback')}
                   </button>
                   {!snap.isLkg ? (
                     <button
@@ -601,16 +614,16 @@ export function ProfileBackupPanel(props: ProfileBackupPanelProps) {
                       onClick={() => handleMarkLkg(snap.snapshotId)}
                       disabled={busy}
                     >
-                      Mark LKG
+                      {t('markLkgAction')}
                     </button>
                   ) : null}
                   <button
                     type="button"
                     onClick={() => handleDelete(snap.snapshotId)}
                     disabled={busy || snap.isLkg}
-                    title={snap.isLkg ? 'Active LKG snapshot cannot be deleted' : 'Delete snapshot'}
+                    title={snap.isLkg ? t('deleteActiveLkg') : t('deleteSnapshot')}
                   >
-                    Delete
+                    {t('delete')}
                   </button>
                 </div>
               </div>
@@ -631,21 +644,22 @@ export function ProfileBackupPanel(props: ProfileBackupPanelProps) {
         }}
       >
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
-          <h3 style={{ margin: 0, fontSize: 14 }}>Import Snapshot JSON (Zero-Secret Gate)</h3>
+          <h3 style={{ margin: 0, fontSize: 14 }}>{t('importTitle')}</h3>
           <div style={{ display: 'flex', gap: 8, alignItems: 'center', fontSize: 12 }}>
             <label>
-              Mode:{' '}
+              {t('mode')}{' '}
               <select
                 value={importMode}
                 onChange={(e) => setImportMode(e.target.value as ImportMode)}
                 disabled={busy}
               >
-                <option value="merge">Merge (Keep existing)</option>
-                <option value="mirror">Mirror (Exact match)</option>
+                <option value="merge">{t('merge')}</option>
+                <option value="mirror">{t('mirror')}</option>
               </select>
             </label>
             <input
               type="file"
+              aria-label={t('fileUpload')}
               accept=".json,application/json"
               onChange={handleFileUpload}
               disabled={busy}
@@ -660,7 +674,8 @@ export function ProfileBackupPanel(props: ProfileBackupPanelProps) {
             setImportJsonText(e.target.value)
             setDiffReport(null)
           }}
-          placeholder="Paste XWorkmateProfileSnapshotV1 JSON here..."
+          aria-label={t('importPayload')}
+          placeholder={t('snapshotPlaceholder')}
           disabled={busy}
           style={{ width: '100%', fontFamily: 'monospace', fontSize: 12 }}
         />
@@ -672,7 +687,7 @@ export function ProfileBackupPanel(props: ProfileBackupPanelProps) {
             onClick={handlePreviewDiff}
             disabled={busy}
           >
-            Preview Dry-Run Diff
+            {t('previewDiff')}
           </button>
           <button
             type="button"
@@ -680,7 +695,7 @@ export function ProfileBackupPanel(props: ProfileBackupPanelProps) {
             onClick={handleApplyImport}
             disabled={busy}
           >
-            Validate &amp; Apply Import
+            {t('applyImport')}
           </button>
         </div>
 
@@ -690,16 +705,16 @@ export function ProfileBackupPanel(props: ProfileBackupPanelProps) {
             style={{ display: 'flex', flexDirection: 'column', gap: 8 }}
           >
             <div style={{ fontSize: 12, opacity: 0.8 }}>
-              Dry-Run Diff ({diffReport.mode.toUpperCase()} · platform: {diffReport.platform} ·
-              unchanged: {diffReport.unchangedCount})
+              {t('diffTitle', { mode: diffReport.mode.toUpperCase(), platform: diffReport.platform, count: diffReport.unchangedCount })}
             </div>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 8 }}>
-              <DiffCategorySection title="Added" tone="#16a34a" entries={diffReport.added} />
-              <DiffCategorySection title="Upgraded" tone="#2563eb" entries={diffReport.upgraded} />
-              <DiffCategorySection title="Downgraded" tone="#d97706" entries={diffReport.downgraded} />
-              <DiffCategorySection title="Removed" tone="#dc2626" entries={diffReport.removed} />
+              <DiffCategorySection title={t('added')} t={t} tone="#16a34a" entries={diffReport.added} />
+              <DiffCategorySection title={t('upgraded')} t={t} tone="#2563eb" entries={diffReport.upgraded} />
+              <DiffCategorySection title={t('downgraded')} t={t} tone="#d97706" entries={diffReport.downgraded} />
+              <DiffCategorySection title={t('removed')} t={t} tone="#dc2626" entries={diffReport.removed} />
               <DiffCategorySection
-                title="Skipped Incompatible"
+                title={t('skippedIncompatible')}
+                t={t}
                 tone="#6b7280"
                 entries={diffReport.skippedIncompatible}
               />
@@ -710,7 +725,7 @@ export function ProfileBackupPanel(props: ProfileBackupPanelProps) {
 
       <div data-testid="cloud-sync-providers" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
         <h3 style={{ margin: 0, fontSize: 14 }}>
-          Cloud Sync Providers ({status.edition === 'cn' ? 'CN Edition' : 'Global Edition'})
+          {t('cloudProviders', { edition: status.edition === 'cn' ? t('cnEdition') : t('globalEdition') })}
         </h3>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 8 }}>
           {status.providers.map((provider) => (
@@ -718,6 +733,7 @@ export function ProfileBackupPanel(props: ProfileBackupPanelProps) {
               key={provider.id}
               provider={provider}
               activeEdition={status.edition}
+              t={t}
             />
           ))}
         </div>
@@ -726,7 +742,7 @@ export function ProfileBackupPanel(props: ProfileBackupPanelProps) {
   )
 }
 
-function ProfileBackupOption() {
+function ProfileBackupOption(props: { readonly t?: Translate }) {
   const [open, setOpen] = useState(false)
   useEffect(() => {
     notifyNativeUiReady()
@@ -740,9 +756,9 @@ function ProfileBackupOption() {
       onToggle={(event) => setOpen(event.currentTarget.open)}
     >
       <summary>
-        Profile Backup &amp; Cloud Sync <span>快照/回滚</span>
+        {props.t?.('optionTitle') ?? defaultTranslate('optionTitle')} <span>{props.t?.('optionSubtitle') ?? defaultTranslate('optionSubtitle')}</span>
       </summary>
-      {open && <ProfileBackupPanel />}
+      {open && <ProfileBackupPanel t={props.t} />}
     </details>
   )
 }
@@ -752,15 +768,17 @@ interface LooseSlots {
   register(options: Record<string, unknown>, component: unknown): () => void
 }
 
-export const inject = ['slots']
+export const inject = ['slots', 'locale']
 
 export function apply(ctx: Context): void {
+  ctx.effect(() => ctx.locale.register(LOCALE_NS, 'en', dictionaries.en), 'profile-backup-sync: English copy')
+  ctx.effect(() => ctx.locale.register(LOCALE_NS, 'zh', dictionaries.zh), 'profile-backup-sync: Chinese copy')
   const slots = (ctx as unknown as { slots?: LooseSlots }).slots
   if (!slots) return
 
   slots.inject('settings.connectors.option', () =>
     slots.register(
-      { name: 'settings.connectors.option', id: 'profile-backup-sync', order: 20 },
+      { name: 'settings.connectors.option', id: 'profile-backup-sync', order: 20, locale: LOCALE_NS },
       ProfileBackupOption,
     ),
   )

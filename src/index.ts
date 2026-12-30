@@ -76,7 +76,7 @@ export interface ProfileBackupConfig {
   readonly profileName?: string
 }
 
-export const Config = z.object({
+export const Config: Schemastery<any, ProfileBackupConfig> = z.object({
   edition: z.union([z.const('global'), z.const('cn')]).default('global'),
   maxAutoSnapshots: z.number().default(10),
   dshHome: z.string(),
